@@ -46,7 +46,7 @@ h2{font-size:31px;line-height:1.15}
 .toc{list-style:none;padding:0;margin:22px 0 0}
 .toc button{width:100%;display:flex;align-items:center;gap:14px;text-align:left;min-height:66px;border-top:1px solid var(--ink);padding:8px 0}
 .toc li:last-child button{border-bottom:1px solid var(--ink);min-height:84px}
-.toc .n{font:31px/1 Fell,serif;width:36px;color:var(--red);text-align:center;flex:none}
+.toc .n{font:29px/1 Fell,serif;width:48px;color:var(--red);text-align:center;flex:none}
 .toc .t{flex:1;font:25px/1.1 Fell,serif}.toc .t small{display:block;font:17px/1.3 Sans;color:var(--soft)}
 .toc .s{font-size:17px;text-align:right;flex:none}
 .toc button:disabled{color:var(--soft);cursor:default}.toc button:disabled .n{color:var(--soft)}
