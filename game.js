@@ -132,7 +132,7 @@ function toc(turn) {
   if (next < 0 && !through) next = here.findIndex(p => !done(p));
   const started = here.length > 0;
   leaf.className = '';
-  show(`<div class="head"><button class="link" data-do="stats" style="margin-left:-8px">Your stats</button>${soundBtn()}</div>
+  show(`<div class="head"><button class="link" data-do="stats" style="margin-left:-8px">Stats</button><button class="link" data-do="friends">Friends</button>${soundBtn()}</div>
   <div class="main" id="main">${emblem('key', all ? 'solved' : '')}
   <h1 tabindex="-1" id="title">${CHAPTERS[chap]}</h1>
   <p class="lvl chapno">The Book of Secrets, chapter ${roman[chap]}</p>
@@ -172,6 +172,65 @@ function stats(turn, note = '') {
   <label for="paste">To restore, paste a backup here:</label><textarea id="paste" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
   <button class="big ink" data-do="restore">Restore it</button><p class="say" role="status" id="say">${note}</p></div>`, turn);
 }
+/* ---------- friends: the only part that uses the internet, and only if you join a group ---------- */
+const BOARD = 'https://book-of-secrets-board.vercel.app/api/board';
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const myScore = () => {
+  const all = [...PAGES.map(peek), ...Object.values(save.days)].filter(s => s.mark), k = dateKey(), fin = Object.keys(save.days).filter(d => save.days[d].mark).sort();
+  return { keys: all.reduce((n, s) => n + keysFor(s), 0), solved: all.filter(s => s.mark === 'got').length, streak: Daily.streak(save.days, k), best: Daily.bestStreak(save.days), day: fin[fin.length - 1] || '' };
+};
+async function ask(body) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 12000);
+  try {
+    const r = await fetch(BOARD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: stop.signal });
+    const j = await r.json(); return r.ok ? j : { error: j.error || 'server' };
+  } catch (e) { return { error: 'offline' }; } finally { clearTimeout(t); }
+}
+const oops = { nickname: 'Choose a nickname of 1 to 16 characters.', group: 'No group has that code. Check it and try again.', taken: 'Someone in that group already uses that nickname. Pick another one.', full: 'That group is full. It holds 30 people.', offline: 'Can’t reach the leaderboard. Check your connection and try again.', member: 'You’re not in that group any more.' };
+const trouble = e => oops[e] || 'The leaderboard has a problem right now. Your own progress is safe, so try again later.';
+async function sync() {
+  const c = save.club; if (!c) return null;
+  const r = await ask({ do: 'sync', code: c.code, id: c.id, key: c.key, score: myScore() });
+  if (save.club !== c) return null;                       // left or restored a backup meanwhile
+  if (r.members) { c.board = r.members; c.at = Date.now(); keep(); }
+  if (r.error === 'member' || r.error === 'group') { save.club = null; keep(); }
+  return r.error || null;
+}
+function friends(turn, note = '') {
+  view = 'friends'; today = null; clearInterval(tick); const c = save.club;
+  const head = `<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button>${soundBtn()}</div><div class="main" id="main"><h1 tabindex="-1" id="title">Friends</h1>`;
+  const status = `<p class="say" role="status" id="say">${note}</p>`;
+  if (!c) return show(`${head}<p class="intro">See who earns the most keys and keeps the longest streak. Only people with your group’s code can join.</p>
+    <label for="nick">Your nickname</label><input id="nick" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false">
+    <p class="small">Your nickname and scores are stored online so your group can see them. Don’t use your full name.</p>
+    <button class="big" data-do="create">Start a group</button>
+    <label for="code">Or join one with its code</label><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button class="big ink" data-do="join">Join the group</button>${status}</div>`, turn);
+  const k = dateKey(), by = c.by === 'streak' ? 'streak' : 'keys', run = m => m.day && m.day >= Daily.before(k) ? m.streak : 0, val = m => by === 'keys' ? m.keys : run(m);
+  const rows = (c.board || []).slice().sort((a, b) => val(b) - val(a) || b.keys - a.keys || a.nick.localeCompare(b.nick)); let place = 0;
+  show(`${head}<div class="two" role="group" aria-label="Rank by"><button data-by="keys" aria-pressed="${by === 'keys'}">Most keys</button><button data-by="streak" aria-pressed="${by === 'streak'}">Daily streak</button></div>
+    <ol class="rank">${rows.map((m, i) => { if (!i || val(m) !== val(rows[i - 1])) place = i + 1; return `<li class="${m.me ? 'me' : ''}"><span class="n">${place}</span><span class="t">${esc(m.nick)}${m.me ? ' <small>you</small>' : ''}</span><span class="v">${val(m)}<small>${by === 'keys' ? (val(m) === 1 ? 'key' : 'keys') : (val(m) === 1 ? 'day' : 'days')}</small></span></li>`; }).join('')}</ol>
+    <p class="small center" id="say" role="status">${note}</p>
+    <div class="code"><span>Group code</span><b>${c.code.slice(0, 4)} ${c.code.slice(4)}</b></div>
+    <button class="big" data-do="invite">Invite a friend</button>
+    <p class="small">Everyone marks their own answers, so this only works if you’re all honest.</p>
+    <div class="row"><button class="link" data-do="quit">Leave the group</button></div></div>`, turn);
+}
+async function openFriends() {
+  friends(true, save.club ? 'Updating…' : ''); focus('#title');
+  if (!save.club) return; const had = save.club, e = await sync(); if (view !== 'friends') return;
+  const y = main().scrollTop;
+  friends(false, !e ? 'Up to date.' : e === 'offline' && had.at ? `You’re offline. Last updated ${new Date(had.at).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : trouble(e)); main().scrollTop = y;
+}
+async function enter(kind, b) {
+  const v = id => document.getElementById(id).value.trim(), nick = v('nick'), code = v('code');
+  if (!nick) { say(oops.nickname); document.getElementById('nick').focus(); return; }
+  if (kind === 'join' && code.replace(/[^a-z0-9]/gi, '').length !== 8) { say('A group code has 8 letters and numbers.'); document.getElementById('code').focus(); return; }
+  leaf.querySelectorAll('.main .big').forEach(x => x.disabled = true); say('One moment…');
+  const r = await ask({ do: kind, nick, code, score: myScore() });
+  if (r.members) { save.club = { code: r.code, id: r.id, key: r.key, board: r.members, at: Date.now() }; keep(); if (view === 'friends') { snd.hint(); friends(false, kind === 'create' ? 'Your group is ready. Now invite someone.' : 'You’re in.'); main().scrollTop = 0; } return; }
+  if (view !== 'friends') return; leaf.querySelectorAll('.main .big').forEach(x => x.disabled = false); say(trouble(r.error));
+}
 const say = t => { const e = document.getElementById('say'); if (e) { e.textContent = t; e.scrollIntoView({ block: 'nearest' }); } };
 const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
 const pack = () => 'BOOK1.' + btoa(unescape(encodeURIComponent(JSON.stringify(save))));
@@ -181,7 +240,8 @@ function unpack(t) {
     const obj = o => o && typeof o === 'object' && !Array.isArray(o);
     if (!obj(s) || !obj(s.pages) || !Array.isArray(s.path)) return null;
     const ok = o => Object.fromEntries(Object.entries(obj(o) ? o : {}).filter(([k, v]) => /^[a-z0-9-]{1,30}$/.test(k) && obj(v)).map(([k, v]) => { const r = { hints: Math.min(3, Math.max(0, v.hints | 0)), time: Math.max(0, v.time | 0) }; if (['got', 'part', 'no'].includes(v.mark)) r.mark = v.mark; for (const f of ['seen', 'broken', 'skipped']) if (v[f]) r[f] = 1; return [k, r]; }));
-    return { v: 1, mute: !!s.mute, last: null, path: [...new Set(s.path.filter(i => typeof i === 'string'))], pages: ok(s.pages), days: ok(s.days) };
+    const c = s.club, club = obj(c) && ['code', 'id', 'key'].every(f => /^[\w-]{6,40}$/.test(c[f])) ? { code: c.code, id: c.id, key: c.key } : null;
+    return { v: 1, mute: !!s.mute, last: null, club, path: [...new Set(s.path.filter(i => typeof i === 'string'))], pages: ok(s.pages), days: ok(s.days) };
   } catch (e) { return null; }
 }
 
@@ -233,17 +293,26 @@ const to = sel => { const m = main(), e = leaf.querySelector(sel); if (e) m.scro
 leaf.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) return go(+d.open);
+  if (d.by) { save.club.by = d.by; keep(); friends(false); focus(`[data-by=${d.by}]`); return; }
   if (d.chap) { look(+d.chap); snd.page(); toc(true); focus('#title'); return; }
   const s = view === 'page' ? st(page_()) : null;
   if (d.mark) {
     s.mark = d.mark; delete s.skipped; remark = false; keep();
-    const win = d.mark !== 'no'; page(false, { solved: win }); win ? snd.solve(keysFor(s)) : snd.soft(); focus(today ? '[data-do=share]' : '[data-do=next]'); return;
+    if (today) sync(); const win = d.mark !== 'no'; page(false, { solved: win }); win ? snd.solve(keysFor(s)) : snd.soft(); focus(today ? '[data-do=share]' : '[data-do=next]'); return;
   }
   switch (d.do) {
     case 'mute': save.mute = !save.mute; keep(); b.textContent = save.mute ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', save.mute); if (!save.mute) snd.hint(); break;
     case 'toc': leave(); break;
     case 'stats': history.pushState({ p: 1 }, ''); snd.page(); stats(true); focus('#title'); break;
     case 'daily': today = Daily.make(dateKey()); asking = remark = false; history.pushState({ p: 1 }, ''); snd.page(); page(true); focus('#title'); break;
+    case 'friends': history.pushState({ p: 1 }, ''); snd.page(); openFriends(); break;
+    case 'create': case 'join': enter(d.do, b); break;
+    case 'invite': send(`Join my group in The Book of Secrets. Open the game, tap Friends and enter this code: ${save.club.code.slice(0, 4)} ${save.club.code.slice(4)}\nhttps://rsuriprojects.github.io/book-of-secrets/`, b); break;
+    case 'quit': {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Yes, leave and delete my scores'; break; }
+      const c = save.club; b.disabled = true;
+      ask({ do: 'leave', code: c.code, id: c.id, key: c.key }).then(r => { const ok = r.left || r.error === 'member' || r.error === 'group'; if (ok && save.club === c) { save.club = null; keep(); } if (view === 'friends') friends(false, ok ? 'You’ve left, and your scores are gone from the group.' : trouble(r.error)); }); break;
+    }
     case 'share': share(b); break;
     case 'copy': copy(pack()).then(ok => { if (ok) return say('Backup copied. Paste it somewhere safe.'); const t = document.getElementById('paste'); t.value = pack(); t.select(); say('Your phone didn’t allow copying. The backup is in the box, so copy it from there.'); }); break;
     case 'restore': {
@@ -266,6 +335,9 @@ leaf.addEventListener('click', e => {
 async function share(b) {
   const s = st(today), run = Daily.streak(save.days, today.day), n = keysFor(s);
   const text = `The Book of Secrets, ${nice(today.day)}\n${'🗝️'.repeat(n) + '▫️'.repeat(3 - n)} ${s.mark === 'got' ? (s.hints ? `Solved with ${s.hints} ${s.hints === 1 ? 'hint' : 'hints'}` : 'Solved with no hints') : s.mark === 'part' ? 'Partly there' : 'It got away'}${run > 1 ? `\n${run} days in a row` : ''}\nhttps://rsuriprojects.github.io/book-of-secrets/`;
+  send(text, b);
+}
+async function send(text, b) {
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   b.textContent = await copy(text) ? 'Copied, now paste it anywhere' : 'Sharing isn’t available here';
 }
@@ -282,6 +354,12 @@ if ('serviceWorker' in navigator) {
 }
 document.addEventListener('visibilitychange', () => { if (view === 'page') timer(); if (!document.hidden && view === 'toc' && shownDay !== dateKey()) toc(false); if (!document.hidden && reg) reg.update().then(useUpdate).catch(() => {}); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+/* ---------- keep the page above the on-screen keyboard ---------- */
+if (window.visualViewport) {
+  const fit = () => { const v = visualViewport, b = document.getElementById('book'), up = v.scale === 1 && innerHeight - v.height > 120; b.style.height = up ? v.height + 'px' : ''; b.style.bottom = up ? 'auto' : ''; b.style.top = up ? v.offsetTop + 'px' : ''; const a = document.activeElement; if (up && a && /INPUT|TEXTAREA/.test(a.tagName)) a.scrollIntoView({ block: 'center' }); };
+  visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit);
+}
 
 /* ---------- open where you left off ---------- */
 history.replaceState(null, '');
