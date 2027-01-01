@@ -1,8 +1,8 @@
 // Every name here starts with "book-of-secrets-", because other games share this address.
-const VERSION = 'd96c8a44';
+const VERSION = 'fa738cd7';
 const PREFIX = 'book-of-secrets-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./index.html', './style.css', './game.js', './level.js', './puzzles.js', './manifest.webmanifest',
+const FILES = ['./index.html', './style.css', './game.js', './level.js', './daily.js', './puzzles.js', './manifest.webmanifest',
   './fonts/fell.woff2', './fonts/sans.woff2', './fonts/sans-bold.woff2',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png'];
 const fill = async () => (await caches.open(CACHE)).addAll(FILES.map(f => new Request(f, { cache: 'reload' })));

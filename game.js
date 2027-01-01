@@ -4,14 +4,14 @@ const SAVE = 'book-of-secrets.save';           // this game's only saved-data na
 const K = 'the first lock', STUCK = 240;       // seconds on a page before the hint speaks up
 const ALL = window.PAGES, LENGTH = 30, leaf = document.getElementById('leaf');
 const roman = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
-const secret = p => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p.secret), (c, i) => c.charCodeAt(0) ^ K.charCodeAt(i % K.length))));
+const secret = p => p.open || JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p.secret), (c, i) => c.charCodeAt(0) ^ K.charCodeAt(i % K.length))));
 
 /* ---------- saved progress: stored by puzzle id, so updates can add or move pages ---------- */
-let save = { v: 1, mute: false, last: null, path: [], pages: {} };
+let save = { v: 1, mute: false, last: null, path: [], pages: {}, days: {} };
 try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.pages) save = { ...save, ...s }; } catch (e) {}
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} };
-const st = p => save.pages[p.id] || (save.pages[p.id] = { hints: 0, time: 0 });
-const peek = p => save.pages[p.id] || { hints: 0, time: 0 };
+const st = p => p.day ? save.days[p.day] || (save.days[p.day] = { hints: 0, time: 0 }) : save.pages[p.id] || (save.pages[p.id] = { hints: 0, time: 0 });
+const peek = p => (p.day ? save.days[p.day] : save.pages[p.id]) || { hints: 0, time: 0 };
 const done = p => !!peek(p).mark;
 // The path is the order this player got their pages in. A page joins it only when it's first opened.
 const PAGES = [];
@@ -110,7 +110,11 @@ const mk = { got: 'M4 14l6 7L23 5', part: 'M4 13q5-7 9 0t9 0', no: 'M6 6l14 14M2
 const mIcon = m => `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="${mk[m]}" fill="none" stroke="currentColor" stroke-width="3.500"/></svg>`;
 
 /* ---------- screens ---------- */
-let view = 'toc', cur = 0, asking = false, remark = false;
+let today = null;                               // today's riddle, while it's the page on screen
+const dateKey = () => Daily.keyOf(new Date());
+const nice = k => new Date(k + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+const page_ = () => today || PAGES[cur];
+let tick, view = 'toc', cur = 0, asking = false, remark = false;
 function show(html, turn) {
   leaf.innerHTML = html;
   if (turn) { leaf.classList.remove('turn'); void leaf.offsetWidth; leaf.classList.add('turn'); }
@@ -118,7 +122,7 @@ function show(html, turn) {
 const soundBtn = () => `<button class="link" data-do="mute" aria-pressed="${save.mute}">${save.mute ? 'Sound off' : 'Sound on'}</button>`;
 
 function toc(turn) {
-  view = 'toc'; asking = remark = false;
+  view = 'toc'; asking = remark = false; today = null; clearInterval(tick);
   const from = chap * 10, here = PAGES.slice(from, from + 10), last = from + 10 >= LENGTH;
   const total = here.reduce((n, p) => n + keysFor(peek(p)), 0), solved = here.filter(done).length;
   const skipped = here.filter(p => peek(p).skipped && !done(p)).length, all = solved === 10;
@@ -128,13 +132,14 @@ function toc(turn) {
   if (next < 0 && !through) next = here.findIndex(p => !done(p));
   const started = here.length > 0;
   leaf.className = '';
-  show(`<div class="head"><span>The Book of Secrets</span>${soundBtn()}</div>
+  show(`<div class="head"><button class="link" data-do="stats" style="margin-left:-8px">Your stats</button>${soundBtn()}</div>
   <div class="main" id="main">${emblem('key', all ? 'solved' : '')}
   <h1 tabindex="-1" id="title">${CHAPTERS[chap]}</h1>
-  <p class="lvl chapno">Chapter ${roman[chap]}</p>
+  <p class="lvl chapno">The Book of Secrets, chapter ${roman[chap]}</p>
   <p class="intro">${all ? `The great lock is open. You hold ${total} of 30 keys.${last ? ' The next chapter is still being written.' : ''}`
     : started ? `${solved} of 10 pages finished, ${total} ${total === 1 ? 'key' : 'keys'} earned.${skipped ? ` ${skipped} skipped, waiting for you.` : ''}`
     : chap ? 'A new chapter. The book still remembers how you’ve been doing.' : 'Work out how you’d do it, then check yourself against the solution. The book gets harder when you’re right and easier when you’re not.'}</p>
+  ${dayCard()}
   <ol class="toc">${roman.map((_, i) => {
     const at = from + i, o = isOpen(at), p = PAGES[at] || (o ? { ...upcoming(), title: 'A new page' } : { title: 'Not yet opened', level: i === 9 ? '' : 'Depends on you' }), s = PAGES[at] ? peek(p) : {};
     const right = s.mark ? keyRow(keysFor(s)) : !o ? 'Sealed' : s.skipped ? 'Skipped' : s.seen ? 'Started' : 'New';
@@ -146,25 +151,59 @@ function toc(turn) {
   useUpdate();
 }
 
+let shownDay = '';
+function dayCard() {
+  const k = shownDay = dateKey(), p = Daily.make(k), s = peek(p), run = Daily.streak(save.days, k);
+  return `<button class="day" data-do="daily"><span class="t">Today’s riddle<small>${nice(k)}, ${p.level.toLowerCase()}${run ? `. ${run} ${run === 1 ? 'day' : 'days'} in a row` : ''}</small></span><span class="s">${s.mark ? keyRow(keysFor(s)) : s.seen ? 'Started' : 'New'}</span></button>`;
+}
+
+function stats(turn, note = '') {
+  view = 'stats'; today = null; clearInterval(tick);
+  const all = PAGES.filter(done), got = all.filter(p => peek(p).mark === 'got'), days = Object.values(save.days).filter(d => d.mark), k = dateKey();
+  const keys = PAGES.reduce((n, p) => n + keysFor(peek(p)), 0) + days.reduce((n, d) => n + keysFor(d), 0);
+  const row = (n, t) => `<div><dt>${t}</dt><dd>${n}</dd></div>`;
+  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button>${soundBtn()}</div>
+  <div class="main" id="main"><h1 tabindex="-1" id="title">Your stats</h1>
+  <dl class="nums">${row(keys, 'keys earned')}${row(got.length + days.filter(d => d.mark === 'got').length, 'solved')}${row([...got.map(peek), ...days].filter(s => s.mark === 'got' && !s.hints).length, 'with no hints')}${row(days.length, 'daily riddles')}${row(Daily.streak(save.days, k), 'days in a row')}${row(Daily.bestStreak(save.days), 'best streak')}</dl>
+  <h2>By difficulty</h2>
+  <table><caption>Chapter pages only. The daily doesn’t change your level.</caption><thead><tr><th>Level</th><th>Solved</th><th>Partly</th><th>Missed</th></tr></thead><tbody>${LEVELS.map(l => { const a = all.filter(p => p.level === l), c = m => a.filter(p => peek(p).mark === m).length; return `<tr><th>${l}</th><td>${c('got')}</td><td>${c('part')}</td><td>${c('no')}</td></tr>`; }).join('')}</tbody></table>
+  <h2>Backup</h2><p>Your progress is only on this device. Copy the backup and keep it somewhere safe, like your notes.</p>
+  <button class="big ink" data-do="copy">Copy my backup</button>
+  <label for="paste">To restore, paste a backup here:</label><textarea id="paste" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  <button class="big ink" data-do="restore">Restore it</button><p class="say" role="status" id="say">${note}</p></div>`, turn);
+}
+const say = t => { const e = document.getElementById('say'); if (e) { e.textContent = t; e.scrollIntoView({ block: 'nearest' }); } };
+const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } };
+const pack = () => 'BOOK1.' + btoa(unescape(encodeURIComponent(JSON.stringify(save))));
+function unpack(t) {
+  try {
+    const s = JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/^BOOK1\./, '').replace(/\s/g, '')))));
+    const obj = o => o && typeof o === 'object' && !Array.isArray(o);
+    if (!obj(s) || !obj(s.pages) || !Array.isArray(s.path)) return null;
+    const ok = o => Object.fromEntries(Object.entries(obj(o) ? o : {}).filter(([k, v]) => /^[a-z0-9-]{1,30}$/.test(k) && obj(v)).map(([k, v]) => { const r = { hints: Math.min(3, Math.max(0, v.hints | 0)), time: Math.max(0, v.time | 0) }; if (['got', 'part', 'no'].includes(v.mark)) r.mark = v.mark; for (const f of ['seen', 'broken', 'skipped']) if (v[f]) r[f] = 1; return [k, r]; }));
+    return { v: 1, mute: !!s.mute, last: null, path: [...new Set(s.path.filter(i => typeof i === 'string'))], pages: ok(s.pages), days: ok(s.days) };
+  } catch (e) { return null; }
+}
+
 function page(turn, opt = {}) {
-  const p = PAGES[cur], s = st(p), x = secret(p), no = cur % 10; view = 'page'; look(Math.floor(cur / 10));
-  const ahead = s.mark && cur === PAGES.length - 1 && no < 9 ? upcoming().level : '';
+  const p = page_(), s = st(p), x = secret(p), no = today ? 0 : cur % 10; view = 'page'; if (!today) look(Math.floor(cur / 10));
+  const ahead = !today && s.mark && cur === PAGES.length - 1 && no < 9 ? upcoming().level : '';
   const gap = ahead ? LEVELS.indexOf(ahead) - LEVELS.indexOf(p.level) : 0;
-  if (!s.seen) s.seen = 1; save.last = p.id; keep();
+  if (!s.seen) s.seen = 1; if (!today) save.last = p.id; keep();
   const marked = !!s.mark && !remark, k = keysFor(s);
   let foot;
   leaf.className = 'page' + (p.text.join('').length > 300 ? ' long' : '') + (s.broken || asking ? '' : ' thinking');
   if (marked) foot = `<div class="result">${keyRow(k, opt.solved)}<span role="status">${s.mark === 'got' ? (k === 3 ? 'Solved with no hints' : 'Solved') : s.mark === 'part' ? 'Partly there' : 'This one got away'}${ahead ? `<small>${gap > 0 ? 'Next one is harder' : gap < 0 ? 'Next one is easier' : 'Next one is about the same'}: ${ahead}</small>` : ''}</span></div>
-    <button class="big ink" data-do="next">${no < 9 ? 'Turn the page' : 'Finish the chapter'}</button>
+    ${today ? '<button class="big ink" data-do="share">Share my result</button>' : `<button class="big ink" data-do="next">${no < 9 ? 'Turn the page' : 'Finish the chapter'}</button>`}
     <div class="row"><button class="link" data-do="toc">Contents</button><button class="link" data-do="remark">Change my mark</button></div>`;
   else if (s.broken) foot = `<p class="ask" id="q">Did your method work?</p><div class="marks" role="group" aria-labelledby="q">
     <button class="mark" data-mark="got">${mIcon('got')}Got it</button><button class="mark" data-mark="part">${mIcon('part')}Partly</button><button class="mark" data-mark="no">${mIcon('no')}Not this time</button></div>`;
   else if (asking) foot = `<p class="ask">This shows the whole solution. Got your method ready?</p><button class="big" data-do="break">Break the seal</button><div class="row"><button class="link" data-do="wait">Keep thinking</button></div>`;
-  else foot = `<button class="big" data-do="ask">Check the solution</button><div class="row"><button class="link" data-do="skip">Skip this page</button>${s.hints < 3 ? `<button class="link ${s.time >= STUCK ? 'stuck' : ''}" data-do="hint" id="hint">${hintLabel(s)}</button>` : ''}</div>`;
+  else foot = `<button class="big" data-do="ask">Check the solution</button><div class="row">${today ? '<span></span>' : '<button class="link" data-do="skip">Skip this page</button>'}${s.hints < 3 ? `<button class="link ${s.time >= STUCK ? 'stuck' : ''}" data-do="hint" id="hint">${hintLabel(s)}</button>` : ''}</div>`;
   const names = ['A nudge', 'A bigger clue', 'Almost there'];
-  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><span>Page ${roman[no]}</span></div>
+  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><span>${today ? 'Today’s riddle' : 'Page ' + roman[no]}</span></div>
   <div class="main" id="main">${emblem(p.icon, opt.solved ? 'solved' : '')}
-  <p class="lvl">${p.level}${no === 9 ? ', the great lock' : ''}</p>
+  <p class="lvl">${today ? nice(p.day) + ', ' + p.level.toLowerCase() : p.level}${no === 9 ? ', the great lock' : ''}</p>
   <div class="riddle" tabindex="-1" id="title">${p.text.map(t => `<p>${t}</p>`).join('')}</div>
   ${s.hints ? `<ul class="hints">${x.hints.slice(0, s.hints).map((h, i) => `<li class="${opt.hint && i === s.hints - 1 ? 'new' : ''}"><b>${names[i]}</b>${h}</li>`).join('')}</ul>` : ''}
   ${s.broken ? `<section class="sol ${opt.broke ? 'open' : ''}" id="sol"><h2 tabindex="-1">The solution</h2><ol>${x.steps.map(t => `<li>${t}</li>`).join('')}</ol><h3>Why it works</h3><p>${x.why}</p><h3>Did it a different way?</h3><p>${x.check}</p></section>` : ''}
@@ -176,9 +215,8 @@ function page(turn, opt = {}) {
 const hintLabel = s => s.time >= STUCK ? 'Stuck? Take a hint' : s.hints ? 'Another hint' : 'Hint';
 
 /* ---------- time on a page (only while you're looking at it) ---------- */
-let tick;
 function timer() {
-  clearInterval(tick); const s = st(PAGES[cur]);
+  clearInterval(tick); if (view !== 'page') return; const s = st(page_());
   if (view !== 'page' || s.broken || s.mark || document.hidden) return;
   tick = setInterval(() => { s.time += 10; keep(); if (s.time >= STUCK) { const b = document.getElementById('hint'); if (b) { b.textContent = hintLabel(s); b.classList.add('stuck'); } } }, 10000);
 }
@@ -186,9 +224,9 @@ function timer() {
 /* ---------- taps ---------- */
 const main = () => document.getElementById('main');
 const focus = sel => { const e = leaf.querySelector(sel); if (e) e.focus({ preventScroll: true }); };
-function go(i) { if (i === PAGES.length) { const p = upcoming(); save.path.push(p.id); PAGES.push(p); keep(); } cur = i; asking = remark = false; if (view !== 'page') history.pushState({ p: 1 }, ''); snd.page(); page(true); focus('#title'); }
+function go(i) { today = null; if (i === PAGES.length) { const p = upcoming(); save.path.push(p.id); PAGES.push(p); keep(); } cur = i; asking = remark = false; if (view !== 'page') history.pushState({ p: 1 }, ''); snd.page(); page(true); focus('#title'); }
 function leave() { snd.page(); if (history.state && history.state.p) history.back(); else { clearInterval(tick); toc(true); focus('#title'); } }
-addEventListener('popstate', () => { clearInterval(tick); if (view === 'page') { toc(true); focus('#title'); } });
+addEventListener('popstate', () => { clearInterval(tick); if (view !== 'toc') { toc(true); focus('#title'); } });
 const same = (opt) => { const y = main().scrollTop; page(false, opt); main().scrollTop = y; };
 const to = sel => { const m = main(), e = leaf.querySelector(sel); if (e) m.scrollTo({ top: e.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - 12, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 
@@ -196,14 +234,24 @@ leaf.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) return go(+d.open);
   if (d.chap) { look(+d.chap); snd.page(); toc(true); focus('#title'); return; }
-  const s = view === 'page' ? st(PAGES[cur]) : null;
+  const s = view === 'page' ? st(page_()) : null;
   if (d.mark) {
     s.mark = d.mark; delete s.skipped; remark = false; keep();
-    const win = d.mark !== 'no'; page(false, { solved: win }); win ? snd.solve(keysFor(s)) : snd.soft(); focus('[data-do=next]'); return;
+    const win = d.mark !== 'no'; page(false, { solved: win }); win ? snd.solve(keysFor(s)) : snd.soft(); focus(today ? '[data-do=share]' : '[data-do=next]'); return;
   }
   switch (d.do) {
     case 'mute': save.mute = !save.mute; keep(); b.textContent = save.mute ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', save.mute); if (!save.mute) snd.hint(); break;
     case 'toc': leave(); break;
+    case 'stats': history.pushState({ p: 1 }, ''); snd.page(); stats(true); focus('#title'); break;
+    case 'daily': today = Daily.make(dateKey()); asking = remark = false; history.pushState({ p: 1 }, ''); snd.page(); page(true); focus('#title'); break;
+    case 'share': share(b); break;
+    case 'copy': copy(pack()).then(ok => { if (ok) return say('Backup copied. Paste it somewhere safe.'); const t = document.getElementById('paste'); t.value = pack(); t.select(); say('Your phone didn’t allow copying. The backup is in the box, so copy it from there.'); }); break;
+    case 'restore': {
+      const n = unpack(document.getElementById('paste').value);
+      if (!n) { say('That isn’t a complete backup. Copy the whole text, starting with BOOK1, and try again.'); break; }
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Yes, replace my progress'; say(`This backup has ${Object.values(n.pages).filter(p => p.mark).length} finished pages. Restoring it replaces what’s on this device now.`); break; }
+      save = n; lay(); keep(); stats(false, 'Restored. Your progress is back.'); document.getElementById('say').scrollIntoView({ block: 'nearest' }); break;
+    }
     case 'hint': s.hints++; s.time = 0; keep(); snd.hint(); same({ hint: true }); to('.hints li:last-child'); focus('#hint'); break;
     case 'ask': asking = true; same(); focus('[data-do=break]'); break;
     case 'wait': asking = false; same(); focus('[data-do=ask]'); break;
@@ -213,6 +261,14 @@ leaf.addEventListener('click', e => {
     case 'next': cur % 10 < 9 ? go(cur + 1) : leave(); break;
   }
 });
+
+/* ---------- sharing the daily: how it went, never what it was ---------- */
+async function share(b) {
+  const s = st(today), run = Daily.streak(save.days, today.day), n = keysFor(s);
+  const text = `The Book of Secrets, ${nice(today.day)}\n${'🗝️'.repeat(n) + '▫️'.repeat(3 - n)} ${s.mark === 'got' ? (s.hints ? `Solved with ${s.hints} ${s.hints === 1 ? 'hint' : 'hints'}` : 'Solved with no hints') : s.mark === 'part' ? 'Partly there' : 'It got away'}${run > 1 ? `\n${run} days in a row` : ''}\nhttps://rsuriprojects.github.io/book-of-secrets/`;
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  b.textContent = await copy(text) ? 'Copied, now paste it anywhere' : 'Sharing isn’t available here';
+}
 
 /* ---------- updates: fetched quietly, switched on only from the contents page ---------- */
 let reg, switching = false;
@@ -224,7 +280,7 @@ if ('serviceWorker' in navigator) {
     r.addEventListener('updatefound', () => { const w = r.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) useUpdate(); }); });
   }).catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (view === 'page') timer(); if (!document.hidden && reg) reg.update().then(useUpdate).catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (view === 'page') timer(); if (!document.hidden && view === 'toc' && shownDay !== dateKey()) toc(false); if (!document.hidden && reg) reg.update().then(useUpdate).catch(() => {}); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ---------- open where you left off ---------- */
