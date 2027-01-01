@@ -158,7 +158,7 @@ function dayCard() {
 }
 
 function stats(turn, note = '') {
-  view = 'stats'; today = null; clearInterval(tick);
+  view = 'stats'; leaf.className = ''; today = null; clearInterval(tick);
   const all = PAGES.filter(done), got = all.filter(p => peek(p).mark === 'got'), days = Object.values(save.days).filter(d => d.mark), k = dateKey();
   const keys = PAGES.reduce((n, p) => n + keysFor(peek(p)), 0) + days.reduce((n, d) => n + keysFor(d), 0);
   const row = (n, t) => `<div><dt>${t}</dt><dd>${n}</dd></div>`;
@@ -197,7 +197,7 @@ async function sync() {
   return r.error || null;
 }
 function friends(turn, note = '') {
-  view = 'friends'; today = null; clearInterval(tick); const c = save.club;
+  view = 'friends'; leaf.className = ''; today = null; clearInterval(tick); const c = save.club;
   const head = `<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button>${soundBtn()}</div><div class="main" id="main"><h1 tabindex="-1" id="title">Friends</h1>`;
   const status = `<p class="say" role="status" id="say">${note}</p>`;
   if (!c) return show(`${head}<p class="intro">See who earns the most keys and keeps the longest streak. Only people with your group’s code can join.</p>
@@ -261,7 +261,7 @@ function page(turn, opt = {}) {
   else if (asking) foot = `<p class="ask">This shows the whole solution. Got your method ready?</p><button class="big" data-do="break">Break the seal</button><div class="row"><button class="link" data-do="wait">Keep thinking</button></div>`;
   else foot = `<button class="big" data-do="ask">Check the solution</button><div class="row">${today ? '<span></span>' : '<button class="link" data-do="skip">Skip this page</button>'}${s.hints < 3 ? `<button class="link ${s.time >= STUCK ? 'stuck' : ''}" data-do="hint" id="hint">${hintLabel(s)}</button>` : ''}</div>`;
   const names = ['A nudge', 'A bigger clue', 'Almost there'];
-  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><span>${today ? 'Today’s riddle' : 'Page ' + roman[no]}</span></div>
+  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><button class="link" data-do="draw">Whiteboard</button><span>${today ? 'Today' : 'Page ' + roman[no]}</span></div>
   <div class="main" id="main">${emblem(p.icon, opt.solved ? 'solved' : '')}
   <p class="lvl">${today ? nice(p.day) + ', ' + p.level.toLowerCase() : p.level}${no === 9 ? ', the great lock' : ''}</p>
   <div class="riddle" tabindex="-1" id="title">${p.text.map(t => `<p>${t}</p>`).join('')}</div>
@@ -272,12 +272,34 @@ function page(turn, opt = {}) {
   m.addEventListener('scroll', f, { passive: true }); f(); document.fonts.ready.then(() => { if (m.isConnected) f(); });
   timer();
 }
+/* ---------- whiteboard: the riddle stays on top, the rest is yours ---------- */
+let board = null, peekOpen = true;
+function draw() {
+  const p = page_(); view = 'draw'; leaf.className = 'drawing';
+  const pen = (t, v, n) => `<button data-tool="${t}" aria-label="${n}" aria-pressed="${t === 0}"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M3 17c6-15 10-13 9-5s5 7 9-1 7-5 10 0" fill="none" stroke="var(${v})" stroke-width="4" stroke-linecap="round"/></svg></button>`;
+  const ico = (act, n, d) => `<button data-act="${act}" aria-label="${n}"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/></svg></button>`;
+  show(`<div class="head"><button class="link" data-do="undraw" style="margin-left:-8px">Back</button><button class="link" data-act="peek" aria-expanded="${peekOpen}">${peekOpen ? 'Hide riddle' : 'Show riddle'}</button><button class="link" data-act="clear" style="margin-right:-8px">Clear</button></div>
+  <div class="recall" id="recall" tabindex="0" ${peekOpen ? '' : 'hidden'}>${p.text.map(t => `<p>${t}</p>`).join('')}</div>
+  <div class="sheet"><canvas id="canvas" role="img" aria-label="Blank whiteboard. Draw with a finger, stylus or mouse."></canvas><button class="fit" data-act="fit" hidden>Show all</button><p class="full" role="status" id="full"></p></div>
+  <div class="tools" role="toolbar" aria-label="Drawing tools">${pen(0, '--ink', 'Dark pen')}${pen(1, '--red', 'Bright pen')}${pen(2, '--green', 'Second colour pen')}
+  <button data-tool="3" aria-label="Eraser" aria-pressed="false"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M5 15 16 4l11 9-7 8h-9zM11 9.500l10 9M4 21h26" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+  ${ico('undo', 'Undo', 'M13 4 6 10l7 6M6 10h14a6 6 0 0 1 0 11h-5')}${ico('redo', 'Redo', 'M21 4l7 6-7 6M28 10H14a6 6 0 0 0 0 11h5')}</div>`, false);
+  const q = s => leaf.querySelector(s);
+  board = Board.open(document.getElementById('canvas'), p.id, s => {
+    if (view !== 'draw') return;
+    leaf.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.tool === s.tool));
+    q('[data-act=undo]').disabled = !s.undo; q('[data-act=redo]').disabled = !s.redo; q('[data-act=clear]').disabled = s.empty; q('[data-act=fit]').hidden = !s.moved;
+    q('#full').textContent = s.full ? 'This board is full, so new lines won’t be saved. Clear it to start fresh.' : '';
+  });
+  timer();
+}
+function undraw() { if (board) { board.close(); board = null; } page(false); focus('[data-do=draw]'); }
 const hintLabel = s => s.time >= STUCK ? 'Stuck? Take a hint' : s.hints ? 'Another hint' : 'Hint';
 
 /* ---------- time on a page (only while you're looking at it) ---------- */
 function timer() {
-  clearInterval(tick); if (view !== 'page') return; const s = st(page_());
-  if (view !== 'page' || s.broken || s.mark || document.hidden) return;
+  clearInterval(tick); if (view !== 'page' && view !== 'draw') return; const s = st(page_());
+  if (s.broken || s.mark || document.hidden) return;
   tick = setInterval(() => { s.time += 10; keep(); if (s.time >= STUCK) { const b = document.getElementById('hint'); if (b) { b.textContent = hintLabel(s); b.classList.add('stuck'); } } }, 10000);
 }
 
@@ -286,13 +308,16 @@ const main = () => document.getElementById('main');
 const focus = sel => { const e = leaf.querySelector(sel); if (e) e.focus({ preventScroll: true }); };
 function go(i) { today = null; if (i === PAGES.length) { const p = upcoming(); save.path.push(p.id); PAGES.push(p); keep(); } cur = i; asking = remark = false; if (view !== 'page') history.pushState({ p: 1 }, ''); snd.page(); page(true); focus('#title'); }
 function leave() { snd.page(); if (history.state && history.state.p) history.back(); else { clearInterval(tick); toc(true); focus('#title'); } }
-addEventListener('popstate', () => { clearInterval(tick); if (view !== 'toc') { toc(true); focus('#title'); } });
+addEventListener('popstate', () => { clearInterval(tick); if (view === 'draw') { undraw(); return; } if (view !== 'toc') { toc(true); focus('#title'); } });
 const same = (opt) => { const y = main().scrollTop; page(false, opt); main().scrollTop = y; };
 const to = sel => { const m = main(), e = leaf.querySelector(sel); if (e) m.scrollTo({ top: e.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - 12, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 
 leaf.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) return go(+d.open);
+  if (d.tool) { board.use(+d.tool); return; }
+  if (d.act === 'peek') { peekOpen = !peekOpen; document.getElementById('recall').hidden = !peekOpen; b.textContent = peekOpen ? 'Hide riddle' : 'Show riddle'; b.setAttribute('aria-expanded', peekOpen); return; }
+  if (d.act) { board[d.act](); return; }
   if (d.by) { save.club.by = d.by; keep(); friends(false); focus(`[data-by=${d.by}]`); return; }
   if (d.chap) { look(+d.chap); snd.page(); toc(true); focus('#title'); return; }
   const s = view === 'page' ? st(page_()) : null;
@@ -321,6 +346,8 @@ leaf.addEventListener('click', e => {
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Yes, replace my progress'; say(`This backup has ${Object.values(n.pages).filter(p => p.mark).length} finished pages. Restoring it replaces what’s on this device now.`); break; }
       save = n; lay(); keep(); stats(false, 'Restored. Your progress is back.'); document.getElementById('say').scrollIntoView({ block: 'nearest' }); break;
     }
+    case 'draw': asking = false; history.pushState({ p: 2 }, ''); snd.page(); draw(); break;
+    case 'undraw': history.back(); break;
     case 'hint': s.hints++; s.time = 0; keep(); snd.hint(); same({ hint: true }); to('.hints li:last-child'); focus('#hint'); break;
     case 'ask': asking = true; same(); focus('[data-do=break]'); break;
     case 'wait': asking = false; same(); focus('[data-do=ask]'); break;
@@ -352,7 +379,7 @@ if ('serviceWorker' in navigator) {
     r.addEventListener('updatefound', () => { const w = r.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) useUpdate(); }); });
   }).catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (view === 'page') timer(); if (!document.hidden && view === 'toc' && shownDay !== dateKey()) toc(false); if (!document.hidden && reg) reg.update().then(useUpdate).catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (view === 'page' || view === 'draw') timer(); if (!document.hidden && view === 'toc' && shownDay !== dateKey()) toc(false); if (!document.hidden && reg) reg.update().then(useUpdate).catch(() => {}); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ---------- keep the page above the on-screen keyboard ---------- */
