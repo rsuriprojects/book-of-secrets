@@ -2,7 +2,7 @@
 'use strict';
 const SAVE = 'book-of-secrets.save';           // this game's only saved-data name
 const K = 'the first lock', STUCK = 240;       // seconds on a page before the hint speaks up
-const ALL = window.PAGES, LENGTH = 10, leaf = document.getElementById('leaf');
+const ALL = window.PAGES, LENGTH = 30, leaf = document.getElementById('leaf');
 const roman = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 const secret = p => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p.secret), (c, i) => c.charCodeAt(0) ^ K.charCodeAt(i % K.length))));
 
@@ -73,10 +73,37 @@ const art = {
   toast: `<path d="M-22 22V-4c-12-10 2-20 12-18h20C20-24 34-14 22-4v26z" fill="${W}" stroke="${I}" stroke-width="4"/><path d="M-12-8l24 24M-4-14 18 8M-16 2 4 22" stroke="${C}" stroke-width="3"/>`,
   sock: `<path d="M-8-26H12V4c0 6-24 26-32 18S-8 8-8 0z" fill="${W}" stroke="${I}" stroke-width="3"/><path d="M-8-26H12v9H-8zM-22 14q-2 12 8 10l5-6z" fill="${C}"/>`,
   snail: `<path d="M-28 20h46c12 0 12-14 10-26" fill="none" stroke="${I}" stroke-width="6"/><circle cx="-5" cy="0" r="18" fill="${W}" stroke="${I}" stroke-width="3"/><path d="M-5 0a5 5 0 1 1 6 4 10 10 0 1 1 5-10" fill="none" stroke="${C}" stroke-width="4"/><path d="M28-6l5-9M28-6l-4-10" stroke="${I}" stroke-width="2.500"/>`,
+  cups: `<path d="M-28-14h22l-4 30h-14z" fill="${W}" stroke="${I}" stroke-width="3"/><path d="M-26 0h18l-3 14h-12z" fill="${C}"/><path d="M6 16h22l-4-30H10z" fill="${W}" stroke="${I}" stroke-width="3"/>`,
+  wheel: `<circle r="24" fill="${I}"/><circle r="13" fill="${W}"/><circle r="5" fill="${C}"/><path d="M0-13v26M-13 0h26" stroke="${I}" stroke-width="2.500"/>`,
+  pipe: `<path d="M-13-26v50h26v-50" fill="${W}" stroke="${I}" stroke-width="5"/><path d="M-10 4h20v17h-20z" fill="${C}"/><circle cy="-3" r="8" fill="${W}" stroke="${I}" stroke-width="3"/>`,
+  flame: `<path d="M0-28c4 12 20 18 20 36a20 18 0 0 1-40 0c0-10 8-12 9-22 6 3 8 6 8 10 4-6 5-14 3-24z" fill="${C}" stroke="${I}" stroke-width="3"/><path d="M0 4q10 9 6 16a7 7 0 0 1-12 0Q-8 12 0 4z" fill="${W}"/>`,
+  chain: `<g fill="none" stroke-width="6"><rect x="-29" y="-8" width="24" height="16" rx="8" stroke="${I}"/><rect x="5" y="-8" width="24" height="16" rx="8" stroke="${I}"/><rect x="-12" y="-8" width="24" height="16" rx="8" stroke="${C}"/></g>`,
+  tiles: `<g stroke="${I}" stroke-width="2.500"><path d="M-24 8h16v16h-16z" fill="${C}"/><path d="M-24-8H8v32H-8V8h-16z" fill="${W}"/><path d="M-24-24h48v48H8V-8h-32z" fill="${I}"/></g><path d="M-24-8H8v32" fill="none" stroke="${W}" stroke-width="2"/>`,
+  bridge: `<path d="M-30-6q30-22 60 0v10h-60z" fill="${C}" stroke="${I}" stroke-width="3"/><path d="M-22 4v14M-8 4v10M8 4v10M22 4v14" stroke="${I}" stroke-width="5"/><path d="M-30 22q8-6 15 0t15 0 15 0 15 0" fill="none" stroke="${I}" stroke-width="3"/>`,
+  match: `<g stroke-width="4" stroke="${I}"><path d="M-18 24v-36M-6 24v-36M6 24v-36M18 24-2-20"/></g><g fill="${C}"><ellipse cx="-18" cy="-15" rx="4.500" ry="7"/><ellipse cx="-6" cy="-15" rx="4.500" ry="7"/><ellipse cx="6" cy="-15" rx="4.500" ry="7"/></g>`,
+  clock: `<circle r="25" fill="${W}" stroke="${I}" stroke-width="4"/><path d="M0-20v5M0 15v5M-20 0h5M15 0h5" stroke="${I}" stroke-width="3"/><path d="M0-12V0l11 7" fill="none" stroke="${C}" stroke-width="5"/>`,
+  door: `<path d="M-18 26v-36a18 18 0 0 1 36 0v36z" fill="${C}" stroke="${I}" stroke-width="4"/><circle cx="9" cy="6" r="4" fill="${W}"/><path d="M-28 27h56" stroke="${I}" stroke-width="5"/>`,
+  bug: `<path d="M-8-4-26-16M-9 4h-19M-8 11l-16 12M8-4l18-12M9 4h19M8 11l16 12M-4-18l-7-9M4-18l7-9" stroke="${I}" stroke-width="3"/><ellipse cy="7" rx="11" ry="15" fill="${C}" stroke="${I}" stroke-width="3"/><circle cy="-13" r="8" fill="${I}"/>`,
+  globe: `<circle r="22" fill="${W}" stroke="${I}" stroke-width="3"/><path d="M0-22c-14 12-14 32 0 44 14-12 14-32 0-44z" fill="none" stroke="${I}" stroke-width="2.500"/><ellipse rx="29" ry="8" fill="none" stroke="${C}" stroke-width="5"/>`,
+  ticket: `<path d="M-28-15h56v9a7 7 0 0 0 0 13v9h-56v-9a7 7 0 0 0 0-13z" fill="${C}" stroke="${I}" stroke-width="3"/><path d="M10-13v27" stroke="${W}" stroke-width="3" stroke-dasharray="4 4"/><path d="M-18-4h20M-18 5h14" stroke="${W}" stroke-width="4"/>`,
+  paw: `<path d="M0 0c11 0 19 12 15 19s-11 2-15 2-11 5-15-2S-11 0 0 0z" fill="${C}" stroke="${I}" stroke-width="3"/><g fill="${I}"><ellipse cx="-20" cy="-4" rx="5.500" ry="8"/><ellipse cx="-8" cy="-16" rx="5.500" ry="9"/><ellipse cx="8" cy="-16" rx="5.500" ry="9"/><ellipse cx="20" cy="-4" rx="5.500" ry="8"/></g>`,
+  eye: `<path d="M-31 0q31-36 62 0-31 36-62 0z" fill="${W}" stroke="${I}" stroke-width="4"/><circle r="13" fill="${C}"/><circle r="5.500" fill="${I}"/>`,
+  cards: `<g stroke="${I}" stroke-width="3"><path transform="rotate(-20)" d="M-20-22h24v34h-24z" fill="${I}"/><path transform="rotate(12)" d="M-8-20h26v37H-8z" fill="${W}"/></g><path transform="rotate(12)" d="M5-10l8 9-8 9-8-9z" fill="${C}"/>`,
   lamp: `<path d="M-13-10h26l4 30h-34z" fill="${W}" stroke="${I}" stroke-width="3"/><path d="M0 16q-9-8 0-21 9 13 0 21z" fill="${C}"/><path d="M-13-11 0-20l13 9zM-19 22h38" fill="${I}" stroke="${I}" stroke-width="3"/><circle cy="-24" r="4" fill="none" stroke="${I}" stroke-width="3"/>`
 };
-const rays = [...Array(24)].map((_, i) => `<path transform="rotate(${i * 15})" d="${i % 2 ? 'M0-51 5-59 0-79-5-59z' : 'M0-51 4-57 0-66-4-57z'}"/>`).join('');
-const emblem = (name, cls = '') => `<svg class="emblem ${cls}" viewBox="-80 -80 160 160" aria-hidden="true"><g class="rays" fill="${I}">${rays}</g><circle r="46" fill="${W}" stroke="${I}" stroke-width="5"/><g class="core">${art[name]}</g></svg>`;
+// Each chapter has its own colours (style.css) and its own frame around the pictures.
+const CHAPTERS = ['The First Lock', 'The Clockwork Room', 'The Smuggler’s Map', 'The Observatory', 'The Walled Garden'];
+const FRAMES = [
+  i => i % 2 ? 'M0-51 5-59 0-79-5-59z' : 'M0-51 4-57 0-66-4-57z',                         // sunburst
+  i => i % 2 ? 'M-6.500-50h13l-2-22h-9z' : '',                                            // cog
+  i => i % 6 === 0 ? 'M0-51 8-58 0-80-8-58z' : i % 3 === 0 ? 'M0-51 5-57 0-70-5-57z' : 'M-1.500-52h3v7h-3z', // compass
+  i => i % 2 ? 'M0-78l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z' : 'M0-60a2.800 2.800 0 1 0 .1 0z', // stars
+  i => i % 2 ? 'M0-50c11-8 9-20 0-29-9 9-11 21 0 29z' : 'M-1.200-50h2.400v14h-2.400z'        // petals
+];
+let chap = 0;
+const look = c => { chap = c; document.documentElement.dataset.chapter = c + 1; const t = document.querySelector('meta[name=theme-color]'); if (t) t.content = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(); };
+const rays = () => [...Array(24)].map((_, i) => `<path transform="rotate(${i * 15})" d="${FRAMES[chap](i)}"/>`).join('');
+const emblem = (name, cls = '') => `<svg class="emblem ${cls}" viewBox="-80 -80 160 160" aria-hidden="true"><g class="rays" fill="${I}">${rays()}</g><circle r="46" fill="${W}" stroke="${I}" stroke-width="5"/><g class="core">${art[name]}</g></svg>`;
 const keyPath = 'M8 1a7 7 0 0 1 2 13.700V29H6v-3H2v-4h4v-7.300A7 7 0 0 1 8 1zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z';
 const keyRow = (n, pop) => `<span class="keys" role="img" aria-label="${n} of 3 keys">${[0, 1, 2].map(i => `<svg viewBox="0 0 16 30" class="${i < n ? (pop ? 'pop' : '') : 'no'}"><path d="${keyPath}" fill-rule="evenodd" ${i < n ? `fill="${C}"` : `fill="none" stroke="${I}" stroke-width="1.5"`}/></svg>`).join('')}</span>`;
 const mk = { got: 'M4 14l6 7L23 5', part: 'M4 13q5-7 9 0t9 0', no: 'M6 6l14 14M20 6 6 20' };
@@ -92,47 +119,52 @@ const soundBtn = () => `<button class="link" data-do="mute" aria-pressed="${save
 
 function toc(turn) {
   view = 'toc'; asking = remark = false;
-  const total = PAGES.reduce((n, p) => n + keysFor(peek(p)), 0), solved = PAGES.filter(done).length;
-  const skipped = PAGES.filter(p => peek(p).skipped && !done(p)).length, all = solved === LENGTH;
-  let next = PAGES.findIndex((p, i) => isOpen(i) && !done(p) && !peek(p).skipped);
-  if (next < 0 && isOpen(PAGES.length)) next = PAGES.length;
-  if (next < 0) next = PAGES.findIndex(p => !done(p));
-  const started = Object.keys(save.pages).length > 0;
+  const from = chap * 10, here = PAGES.slice(from, from + 10), last = from + 10 >= LENGTH;
+  const total = here.reduce((n, p) => n + keysFor(peek(p)), 0), solved = here.filter(done).length;
+  const skipped = here.filter(p => peek(p).skipped && !done(p)).length, all = solved === 10;
+  const through = !last && isOpen(from + 10);
+  let next = here.findIndex(p => !done(p) && !peek(p).skipped);
+  if (next < 0 && here.length < 10 && isOpen(PAGES.length)) next = here.length;
+  if (next < 0 && !through) next = here.findIndex(p => !done(p));
+  const started = here.length > 0;
   leaf.className = '';
-  show(`<div class="head"><span>Chapter I</span>${soundBtn()}</div>
+  show(`<div class="head"><span>The Book of Secrets</span>${soundBtn()}</div>
   <div class="main" id="main">${emblem('key', all ? 'solved' : '')}
-  <h1 tabindex="-1" id="title">The Book of Secrets</h1>
-  <p class="intro">${all ? `The first lock is open. You hold ${total} of 30 keys, and the next chapter is still being written.`
+  <h1 tabindex="-1" id="title">${CHAPTERS[chap]}</h1>
+  <p class="lvl chapno">Chapter ${roman[chap]}</p>
+  <p class="intro">${all ? `The great lock is open. You hold ${total} of 30 keys.${last ? ' The next chapter is still being written.' : ''}`
     : started ? `${solved} of 10 pages finished, ${total} ${total === 1 ? 'key' : 'keys'} earned.${skipped ? ` ${skipped} skipped, waiting for you.` : ''}`
-    : 'Work out how you’d do it, then check yourself against the solution. The book gets harder when you’re right and easier when you’re not.'}</p>
+    : chap ? 'A new chapter. The book still remembers how you’ve been doing.' : 'Work out how you’d do it, then check yourself against the solution. The book gets harder when you’re right and easier when you’re not.'}</p>
   <ol class="toc">${roman.map((_, i) => {
-    const o = isOpen(i), p = PAGES[i] || (o ? { ...upcoming(), title: 'A new page' } : { title: 'Not yet opened', level: i === 9 ? '' : 'Depends on you' }), s = PAGES[i] ? peek(p) : {};
+    const at = from + i, o = isOpen(at), p = PAGES[at] || (o ? { ...upcoming(), title: 'A new page' } : { title: 'Not yet opened', level: i === 9 ? '' : 'Depends on you' }), s = PAGES[at] ? peek(p) : {};
     const right = s.mark ? keyRow(keysFor(s)) : !o ? 'Sealed' : s.skipped ? 'Skipped' : s.seen ? 'Started' : 'New';
-    return `<li><button data-open="${i}" ${o ? '' : 'disabled'}><span class="n">${roman[i]}</span><span class="t">${p.title}<small>${[p.level, i === 9 ? 'the great lock' : ''].filter(Boolean).join(', ').replace(/^t/, 'T')}</small></span><span class="s">${right}</span></button></li>`;
-  }).join('')}</ol></div>
-  ${next >= 0 ? `<div class="foot"><button class="big" data-open="${next}">${started ? 'Go to page ' + roman[next] : 'Open the book'}</button></div>` : ''}`, turn);
+    return `<li><button data-open="${at}" ${o ? '' : 'disabled'}><span class="n">${roman[i]}</span><span class="t">${p.title}<small>${[p.level, i === 9 ? 'the great lock' : ''].filter(Boolean).join(', ').replace(/^t/, 'T')}</small></span><span class="s">${right}</span></button></li>`;
+  }).join('')}</ol>
+  <div class="row chapters">${chap ? `<button class="link" data-chap="${chap - 1}">Chapter ${roman[chap - 1]}</button>` : '<span></span>'}${through ? `<button class="link" data-chap="${chap + 1}">Chapter ${roman[chap + 1]}</button>` : ''}</div></div>
+  ${next >= 0 ? `<div class="foot"><button class="big" data-open="${from + next}">${started ? 'Go to page ' + roman[next] : chap ? 'Begin the chapter' : 'Open the book'}</button></div>`
+    : through ? `<div class="foot"><button class="big" data-chap="${chap + 1}">Go to chapter ${roman[chap + 1]}</button></div>` : ''}`, turn);
   useUpdate();
 }
 
 function page(turn, opt = {}) {
-  const p = PAGES[cur], s = st(p), x = secret(p); view = 'page';
-  const ahead = s.mark && cur === PAGES.length - 1 && cur < LENGTH - 1 ? upcoming().level : '';
+  const p = PAGES[cur], s = st(p), x = secret(p), no = cur % 10; view = 'page'; look(Math.floor(cur / 10));
+  const ahead = s.mark && cur === PAGES.length - 1 && no < 9 ? upcoming().level : '';
   const gap = ahead ? LEVELS.indexOf(ahead) - LEVELS.indexOf(p.level) : 0;
   if (!s.seen) s.seen = 1; save.last = p.id; keep();
   const marked = !!s.mark && !remark, k = keysFor(s);
   let foot;
   leaf.className = 'page' + (p.text.join('').length > 300 ? ' long' : '') + (s.broken || asking ? '' : ' thinking');
   if (marked) foot = `<div class="result">${keyRow(k, opt.solved)}<span role="status">${s.mark === 'got' ? (k === 3 ? 'Solved with no hints' : 'Solved') : s.mark === 'part' ? 'Partly there' : 'This one got away'}${ahead ? `<small>${gap > 0 ? 'Next one is harder' : gap < 0 ? 'Next one is easier' : 'Next one is about the same'}: ${ahead}</small>` : ''}</span></div>
-    <button class="big ink" data-do="next">${cur < LENGTH - 1 ? 'Turn the page' : 'Finish the chapter'}</button>
+    <button class="big ink" data-do="next">${no < 9 ? 'Turn the page' : 'Finish the chapter'}</button>
     <div class="row"><button class="link" data-do="toc">Contents</button><button class="link" data-do="remark">Change my mark</button></div>`;
   else if (s.broken) foot = `<p class="ask" id="q">Did your method work?</p><div class="marks" role="group" aria-labelledby="q">
     <button class="mark" data-mark="got">${mIcon('got')}Got it</button><button class="mark" data-mark="part">${mIcon('part')}Partly</button><button class="mark" data-mark="no">${mIcon('no')}Not this time</button></div>`;
   else if (asking) foot = `<p class="ask">This shows the whole solution. Got your method ready?</p><button class="big" data-do="break">Break the seal</button><div class="row"><button class="link" data-do="wait">Keep thinking</button></div>`;
   else foot = `<button class="big" data-do="ask">Check the solution</button><div class="row"><button class="link" data-do="skip">Skip this page</button>${s.hints < 3 ? `<button class="link ${s.time >= STUCK ? 'stuck' : ''}" data-do="hint" id="hint">${hintLabel(s)}</button>` : ''}</div>`;
   const names = ['A nudge', 'A bigger clue', 'Almost there'];
-  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><span>Page ${roman[cur]}</span></div>
+  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><span>Page ${roman[no]}</span></div>
   <div class="main" id="main">${emblem(p.icon, opt.solved ? 'solved' : '')}
-  <p class="lvl">${p.level}${cur === 9 ? ', the great lock' : ''}</p>
+  <p class="lvl">${p.level}${no === 9 ? ', the great lock' : ''}</p>
   <div class="riddle" tabindex="-1" id="title">${p.text.map(t => `<p>${t}</p>`).join('')}</div>
   ${s.hints ? `<ul class="hints">${x.hints.slice(0, s.hints).map((h, i) => `<li class="${opt.hint && i === s.hints - 1 ? 'new' : ''}"><b>${names[i]}</b>${h}</li>`).join('')}</ul>` : ''}
   ${s.broken ? `<section class="sol ${opt.broke ? 'open' : ''}" id="sol"><h2 tabindex="-1">The solution</h2><ol>${x.steps.map(t => `<li>${t}</li>`).join('')}</ol><h3>Why it works</h3><p>${x.why}</p><h3>Did it a different way?</h3><p>${x.check}</p></section>` : ''}
@@ -163,6 +195,7 @@ const to = sel => { const m = main(), e = leaf.querySelector(sel); if (e) m.scro
 leaf.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) return go(+d.open);
+  if (d.chap) { look(+d.chap); snd.page(); toc(true); focus('#title'); return; }
   const s = view === 'page' ? st(PAGES[cur]) : null;
   if (d.mark) {
     s.mark = d.mark; delete s.skipped; remark = false; keep();
@@ -176,8 +209,8 @@ leaf.addEventListener('click', e => {
     case 'wait': asking = false; same(); focus('[data-do=ask]'); break;
     case 'break': s.broken = 1; asking = false; keep(); snd.seal(); same({ broke: true }); focus('#sol h2'); to('#sol'); break;
     case 'remark': remark = true; same(); focus('.mark'); break;
-    case 'skip': s.skipped = 1; keep(); cur < LENGTH - 1 ? go(cur + 1) : leave(); break;
-    case 'next': cur < LENGTH - 1 ? go(cur + 1) : leave(); break;
+    case 'skip': s.skipped = 1; keep(); cur % 10 < 9 ? go(cur + 1) : leave(); break;
+    case 'next': cur % 10 < 9 ? go(cur + 1) : leave(); break;
   }
 });
 
@@ -185,7 +218,7 @@ leaf.addEventListener('click', e => {
 let reg, switching = false;
 function useUpdate() { if (reg && reg.waiting && view === 'toc' && !switching) { switching = true; reg.waiting.postMessage('use-new-version'); } }
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (switching) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (switching) { try { sessionStorage.setItem('book-of-secrets.stay', '1'); } catch (e) {} location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
     reg = r; useUpdate(); if (r.active) r.active.postMessage('check-files');
     r.addEventListener('updatefound', () => { const w = r.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) useUpdate(); }); });
@@ -196,7 +229,9 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 
 /* ---------- open where you left off ---------- */
 history.replaceState(null, '');
-const li = PAGES.findIndex(p => p.id === save.last);
+let stay = false; try { stay = !!sessionStorage.getItem('book-of-secrets.stay'); sessionStorage.removeItem('book-of-secrets.stay'); } catch (e) {}
+const li = stay ? -1 : PAGES.findIndex(p => p.id === save.last);
+{ let n = PAGES.findIndex(p => !past(PAGES.indexOf(p))); if (n < 0) n = Math.min(PAGES.length, LENGTH - 1); look(Math.floor(n / 10)); }
 toc(false);
 if (li >= 0 && peek(PAGES[li]).seen && !done(PAGES[li]) && !peek(PAGES[li]).skipped) setTimeout(() => { if (view === 'toc' && !switching) { cur = li; history.pushState({ p: 1 }, ''); page(false); } }, 0);
 })();
