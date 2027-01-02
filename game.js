@@ -2,7 +2,7 @@
 'use strict';
 const SAVE = 'book-of-secrets.save';           // this game's only saved-data name
 const K = 'the first lock', STUCK = 240;       // seconds on a page before the hint speaks up
-const ALL = window.PAGES, LENGTH = 30, leaf = document.getElementById('leaf');
+const ALL = window.PAGES, LENGTH = 50, leaf = document.getElementById('leaf');
 const roman = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 const secret = p => p.open || JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p.secret), (c, i) => c.charCodeAt(0) ^ K.charCodeAt(i % K.length))));
 
@@ -89,6 +89,13 @@ const art = {
   paw: `<path d="M0 0c11 0 19 12 15 19s-11 2-15 2-11 5-15-2S-11 0 0 0z" fill="${C}" stroke="${I}" stroke-width="3"/><g fill="${I}"><ellipse cx="-20" cy="-4" rx="5.500" ry="8"/><ellipse cx="-8" cy="-16" rx="5.500" ry="9"/><ellipse cx="8" cy="-16" rx="5.500" ry="9"/><ellipse cx="20" cy="-4" rx="5.500" ry="8"/></g>`,
   eye: `<path d="M-31 0q31-36 62 0-31 36-62 0z" fill="${W}" stroke="${I}" stroke-width="4"/><circle r="13" fill="${C}"/><circle r="5.500" fill="${I}"/>`,
   cards: `<g stroke="${I}" stroke-width="3"><path transform="rotate(-20)" d="M-20-22h24v34h-24z" fill="${I}"/><path transform="rotate(12)" d="M-8-20h26v37H-8z" fill="${W}"/></g><path transform="rotate(12)" d="M5-10l8 9-8 9-8-9z" fill="${C}"/>`,
+  tree: `<path d="M-5 4h10v24H-5z" fill="${I}"/><path d="M0-30c11 0 17 8 15 15 9 2 10 16 0 19-8 3-22 3-30 0-10-3-9-17 0-19-2-7 4-15 15-15z" fill="${C}" stroke="${I}" stroke-width="3"/><path d="M-18 28h36" stroke="${I}" stroke-width="4"/>`,
+  fish: `<path d="M-24 0q18-20 40 0-22 20-40 0z" fill="${C}" stroke="${I}" stroke-width="3"/><path d="M14 0 29-12V12z" fill="${I}"/><circle cx="-13" cy="-3" r="3" fill="${W}"/><path d="M-3-7q5 7 0 14" fill="none" stroke="${W}" stroke-width="3"/>`,
+  magnet: `<path d="M-22-22v22a22 22 0 0 0 44 0v-22H8V0A8 8 0 0 1-8 0v-22z" fill="${C}" stroke="${I}" stroke-width="3"/><path d="M-22-22h14v11h-14zM8-22h14v11H8z" fill="${W}" stroke="${I}" stroke-width="3"/>`,
+  egg: `<path d="M-10-20c10 0 16 16 16 26a16 15 0 0 1-32 0c0-10 6-26 16-26z" fill="${W}" stroke="${I}" stroke-width="3"/><path d="M14-12c8 0 13 13 13 21a13 12 0 0 1-24 4c4-6 2-14 1-17 2-5 6-8 10-8z" fill="${C}" stroke="${I}" stroke-width="3"/>`,
+  table: `<path d="M-28-12h56v9h-56z" fill="${C}" stroke="${I}" stroke-width="3"/><path d="M-22-3v24M22-3v18M-10-3v14M10-3v14" stroke="${I}" stroke-width="4"/><path d="M-30 23q14-3 26-2t16-4 18 0" fill="none" stroke="${I}" stroke-width="3"/>`,
+  frog: `<path d="M-26 18c-2-14 8-26 26-26S28 4 26 18z" fill="${C}" stroke="${I}" stroke-width="3"/><g stroke="${I}" stroke-width="3" fill="${W}"><circle cx="-13" cy="-11" r="8"/><circle cx="13" cy="-11" r="8"/></g><circle cx="-13" cy="-11" r="3" fill="${I}"/><circle cx="13" cy="-11" r="3" fill="${I}"/><path d="M-13 6q13 9 26 0" fill="none" stroke="${I}" stroke-width="3"/><path d="M-30 20h60" stroke="${I}" stroke-width="4"/>`,
+  tower: `<path d="M0-28v48" stroke="${I}" stroke-width="5"/><g stroke="${I}" stroke-width="3"><path d="M-10-16h20v10h-20z" fill="${C}"/><path d="M-17-4h34V6h-34z" fill="${W}"/><path d="M-24 8h48v10h-48z" fill="${C}"/></g><path d="M-30 22h60" stroke="${I}" stroke-width="5"/>`,
   lamp: `<path d="M-13-10h26l4 30h-34z" fill="${W}" stroke="${I}" stroke-width="3"/><path d="M0 16q-9-8 0-21 9 13 0 21z" fill="${C}"/><path d="M-13-11 0-20l13 9zM-19 22h38" fill="${I}" stroke="${I}" stroke-width="3"/><circle cy="-24" r="4" fill="none" stroke="${I}" stroke-width="3"/>`
 };
 // Each chapter has its own colours (style.css) and its own frame around the pictures.
@@ -129,14 +136,15 @@ function toc(turn) {
   const through = !last && isOpen(from + 10);
   let next = here.findIndex(p => !done(p) && !peek(p).skipped);
   if (next < 0 && here.length < 10 && isOpen(PAGES.length)) next = here.length;
-  if (next < 0 && !through) next = here.findIndex(p => !done(p));
+  const after = last && allPast();
+  if (next < 0 && !through && !after) next = here.findIndex(p => !done(p));
   const started = here.length > 0;
   leaf.className = '';
   show(`<div class="head"><button class="link" data-do="stats" style="margin-left:-8px">Stats</button><button class="link" data-do="friends">Friends</button>${soundBtn()}</div>
   <div class="main" id="main">${emblem('key', all ? 'solved' : '')}
   <h1 tabindex="-1" id="title">${CHAPTERS[chap]}</h1>
   <p class="lvl chapno">The Book of Secrets, chapter ${roman[chap]}</p>
-  <p class="intro">${all ? `The great lock is open. You hold ${total} of 30 keys.${last ? ' The next chapter is still being written.' : ''}`
+  <p class="intro">${all ? `The great lock is open. You hold ${total} of 30 keys.${last ? ' That was the last chapter, but there are loose pages left.' : ''}`
     : started ? `${solved} of 10 pages finished, ${total} ${total === 1 ? 'key' : 'keys'} earned.${skipped ? ` ${skipped} skipped, waiting for you.` : ''}`
     : chap ? 'A new chapter. The book still remembers how you’ve been doing.' : 'Work out how you’d do it, then check yourself against the solution. The book gets harder when you’re right and easier when you’re not.'}</p>
   ${dayCard()}
@@ -145,11 +153,25 @@ function toc(turn) {
     const right = s.mark ? keyRow(keysFor(s)) : !o ? 'Sealed' : s.skipped ? 'Skipped' : s.seen ? 'Started' : 'New';
     return `<li><button data-open="${at}" ${o ? '' : 'disabled'}><span class="n">${roman[i]}</span><span class="t">${p.title}<small>${[p.level, i === 9 ? 'the great lock' : ''].filter(Boolean).join(', ').replace(/^t/, 'T')}</small></span><span class="s">${right}</span></button></li>`;
   }).join('')}</ol>
-  <div class="row chapters">${chap ? `<button class="link" data-chap="${chap - 1}">Chapter ${roman[chap - 1]}</button>` : '<span></span>'}${through ? `<button class="link" data-chap="${chap + 1}">Chapter ${roman[chap + 1]}</button>` : ''}</div></div>
+  <div class="row chapters">${chap ? `<button class="link" data-chap="${chap - 1}">Chapter ${roman[chap - 1]}</button>` : '<span></span>'}${through ? `<button class="link" data-chap="${chap + 1}">Chapter ${roman[chap + 1]}</button>` : after ? '<button class="link" data-do="loose">Loose pages</button>' : ''}</div></div>
   ${next >= 0 ? `<div class="foot"><button class="big" data-open="${from + next}">${started ? 'Go to page ' + roman[next] : chap ? 'Begin the chapter' : 'Open the book'}</button></div>`
-    : through ? `<div class="foot"><button class="big" data-chap="${chap + 1}">Go to chapter ${roman[chap + 1]}</button></div>` : ''}`, turn);
+    : through ? `<div class="foot"><button class="big" data-chap="${chap + 1}">Go to chapter ${roman[chap + 1]}</button></div>` : after ? '<div class="foot"><button class="big" data-do="loose">Open the loose pages</button></div>' : ''}`, turn);
   useUpdate();
 }
+
+// After the last chapter: every puzzle that's left, at whichever difficulty you choose.
+const allPast = () => PAGES.length >= LENGTH && past(LENGTH - 1);
+const unread = l => ALL.filter(p => p.level === l && !save.path.includes(p.id));
+function loose(turn) {
+  view = 'loose'; leaf.className = ''; today = null; clearInterval(tick); look(CHAPTERS.length - 1);
+  const mine = PAGES.slice(LENGTH), left = LEVELS.reduce((n, l) => n + unread(l).length, 0);
+  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button>${soundBtn()}</div>
+  <div class="main" id="main"><h1 tabindex="-1" id="title">The Loose Pages</h1>
+  <p class="intro">${left ? `${left} puzzles fell out of the book. Choose how hard you want the next one.` : 'You’ve opened every puzzle in the book.'}</p>
+  <div class="pick">${LEVELS.map(l => { const n = unread(l).length; return `<button data-level="${l}" ${n ? '' : 'disabled'}><b>${l}</b><span>${n ? `${n} left` : 'None left'}</span></button>`; }).join('')}</div>
+  ${mine.length ? `<h2>Pages you’ve opened</h2><ol class="toc">${mine.map((p, i) => { const s = peek(p); return `<li><button data-open="${LENGTH + i}"><span class="t">${p.title}<small>${p.level}</small></span><span class="s">${s.mark ? keyRow(keysFor(s)) : s.skipped ? 'Skipped' : 'Started'}</span></button></li>`; }).reverse().join('')}</ol>` : ''}</div>`, turn);
+}
+const home = turn => !today && view === 'page' && cur >= LENGTH ? loose(turn) : toc(turn);
 
 let shownDay = '';
 function dayCard() {
@@ -246,22 +268,22 @@ function unpack(t) {
 }
 
 function page(turn, opt = {}) {
-  const p = page_(), s = st(p), x = secret(p), no = today ? 0 : cur % 10; view = 'page'; if (!today) look(Math.floor(cur / 10));
-  const ahead = !today && s.mark && cur === PAGES.length - 1 && no < 9 ? upcoming().level : '';
+  const p = page_(), s = st(p), x = secret(p), single = !today && cur >= LENGTH, no = today || single ? 0 : cur % 10; view = 'page'; if (!today) look(Math.min(CHAPTERS.length - 1, Math.floor(cur / 10)));
+  const ahead = !today && !single && s.mark && cur === PAGES.length - 1 && no < 9 ? upcoming().level : '';
   const gap = ahead ? LEVELS.indexOf(ahead) - LEVELS.indexOf(p.level) : 0;
   if (!s.seen) s.seen = 1; if (!today) save.last = p.id; keep();
   const marked = !!s.mark && !remark, k = keysFor(s);
   let foot;
   leaf.className = 'page' + (p.text.join('').length > 300 ? ' long' : '') + (s.broken || asking ? '' : ' thinking');
   if (marked) foot = `<div class="result">${keyRow(k, opt.solved)}<span role="status">${s.mark === 'got' ? (k === 3 ? 'Solved with no hints' : 'Solved') : s.mark === 'part' ? 'Partly there' : 'This one got away'}${ahead ? `<small>${gap > 0 ? 'Next one is harder' : gap < 0 ? 'Next one is easier' : 'Next one is about the same'}: ${ahead}</small>` : ''}</span></div>
-    ${today ? '<button class="big ink" data-do="share">Share my result</button>' : `<button class="big ink" data-do="next">${no < 9 ? 'Turn the page' : 'Finish the chapter'}</button>`}
+    ${today ? '<button class="big ink" data-do="share">Share my result</button>' : `<button class="big ink" data-do="next">${single ? 'Pick another page' : no < 9 ? 'Turn the page' : 'Finish the chapter'}</button>`}
     <div class="row"><button class="link" data-do="toc">Contents</button><button class="link" data-do="remark">Change my mark</button></div>`;
   else if (s.broken) foot = `<p class="ask" id="q">Did your method work?</p><div class="marks" role="group" aria-labelledby="q">
     <button class="mark" data-mark="got">${mIcon('got')}Got it</button><button class="mark" data-mark="part">${mIcon('part')}Partly</button><button class="mark" data-mark="no">${mIcon('no')}Not this time</button></div>`;
   else if (asking) foot = `<p class="ask">This shows the whole solution. Got your method ready?</p><button class="big" data-do="break">Break the seal</button><div class="row"><button class="link" data-do="wait">Keep thinking</button></div>`;
   else foot = `<button class="big" data-do="ask">Check the solution</button><div class="row">${today ? '<span></span>' : '<button class="link" data-do="skip">Skip this page</button>'}${s.hints < 3 ? `<button class="link ${s.time >= STUCK ? 'stuck' : ''}" data-do="hint" id="hint">${hintLabel(s)}</button>` : ''}</div>`;
   const names = ['A nudge', 'A bigger clue', 'Almost there'];
-  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><button class="link" data-do="draw">Whiteboard</button><span>${today ? 'Today' : 'Page ' + roman[no]}</span></div>
+  show(`<div class="head"><button class="link" data-do="toc" style="margin-left:-8px">Contents</button><button class="link" data-do="draw">Whiteboard</button><span>${today ? 'Today' : single ? 'Loose page' : 'Page ' + roman[no]}</span></div>
   <div class="main" id="main">${emblem(p.icon, opt.solved ? 'solved' : '')}
   <p class="lvl">${today ? nice(p.day) + ', ' + p.level.toLowerCase() : p.level}${no === 9 ? ', the great lock' : ''}</p>
   <div class="riddle" tabindex="-1" id="title">${p.text.map(t => `<p>${t}</p>`).join('')}</div>
@@ -307,8 +329,8 @@ function timer() {
 const main = () => document.getElementById('main');
 const focus = sel => { const e = leaf.querySelector(sel); if (e) e.focus({ preventScroll: true }); };
 function go(i) { today = null; if (i === PAGES.length) { const p = upcoming(); save.path.push(p.id); PAGES.push(p); keep(); } cur = i; asking = remark = false; if (view !== 'page') history.pushState({ p: 1 }, ''); snd.page(); page(true); focus('#title'); }
-function leave() { snd.page(); if (history.state && history.state.p) history.back(); else { clearInterval(tick); toc(true); focus('#title'); } }
-addEventListener('popstate', () => { clearInterval(tick); if (view === 'draw') { undraw(); return; } if (view !== 'toc') { toc(true); focus('#title'); } });
+function leave() { snd.page(); if (history.state && history.state.p) history.back(); else { clearInterval(tick); home(true); focus('#title'); } }
+addEventListener('popstate', () => { clearInterval(tick); if (view === 'draw') { undraw(); return; } if (view !== 'toc') { home(true); focus('#title'); } });
 const same = (opt) => { const y = main().scrollTop; page(false, opt); main().scrollTop = y; };
 const to = sel => { const m = main(), e = leaf.querySelector(sel); if (e) m.scrollTo({ top: e.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - 12, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 
@@ -318,6 +340,7 @@ leaf.addEventListener('click', e => {
   if (d.tool) { board.use(+d.tool); return; }
   if (d.act === 'peek') { peekOpen = !peekOpen; document.getElementById('recall').hidden = !peekOpen; b.textContent = peekOpen ? 'Hide riddle' : 'Show riddle'; b.setAttribute('aria-expanded', peekOpen); return; }
   if (d.act) { board[d.act](); return; }
+  if (d.level) { const u = unread(d.level); if (!u.length) return; const p = u[Math.floor(Math.random() * u.length)]; save.path.push(p.id); PAGES.push(p); keep(); return go(PAGES.length - 1); }
   if (d.by) { save.club.by = d.by; keep(); friends(false); focus(`[data-by=${d.by}]`); return; }
   if (d.chap) { look(+d.chap); snd.page(); toc(true); focus('#title'); return; }
   const s = view === 'page' ? st(page_()) : null;
@@ -330,6 +353,7 @@ leaf.addEventListener('click', e => {
     case 'toc': leave(); break;
     case 'stats': history.pushState({ p: 1 }, ''); snd.page(); stats(true); focus('#title'); break;
     case 'daily': today = Daily.make(dateKey()); asking = remark = false; history.pushState({ p: 1 }, ''); snd.page(); page(true); focus('#title'); break;
+    case 'loose': history.pushState({ p: 1 }, ''); snd.page(); loose(true); focus('#title'); break;
     case 'friends': history.pushState({ p: 1 }, ''); snd.page(); openFriends(); break;
     case 'create': case 'join': enter(d.do, b); break;
     case 'invite': send(`Join my group in The Book of Secrets. Open the game, tap Friends and enter this code: ${save.club.code.slice(0, 4)} ${save.club.code.slice(4)}\nhttps://rsuriprojects.github.io/book-of-secrets/`, b); break;
@@ -353,8 +377,8 @@ leaf.addEventListener('click', e => {
     case 'wait': asking = false; same(); focus('[data-do=ask]'); break;
     case 'break': s.broken = 1; asking = false; keep(); snd.seal(); same({ broke: true }); focus('#sol h2'); to('#sol'); break;
     case 'remark': remark = true; same(); focus('.mark'); break;
-    case 'skip': s.skipped = 1; keep(); cur % 10 < 9 ? go(cur + 1) : leave(); break;
-    case 'next': cur % 10 < 9 ? go(cur + 1) : leave(); break;
+    case 'skip': s.skipped = 1; keep(); cur < LENGTH && cur % 10 < 9 ? go(cur + 1) : leave(); break;
+    case 'next': cur < LENGTH && cur % 10 < 9 ? go(cur + 1) : leave(); break;
   }
 });
 
@@ -392,7 +416,7 @@ if (window.visualViewport) {
 history.replaceState(null, '');
 let stay = false; try { stay = !!sessionStorage.getItem('book-of-secrets.stay'); sessionStorage.removeItem('book-of-secrets.stay'); } catch (e) {}
 const li = stay ? -1 : PAGES.findIndex(p => p.id === save.last);
-{ let n = PAGES.findIndex(p => !past(PAGES.indexOf(p))); if (n < 0) n = Math.min(PAGES.length, LENGTH - 1); look(Math.floor(n / 10)); }
+{ let n = PAGES.findIndex(p => !past(PAGES.indexOf(p))); if (n < 0) n = Math.min(PAGES.length, LENGTH - 1); look(Math.min(CHAPTERS.length - 1, Math.floor(n / 10))); }
 toc(false);
 if (li >= 0 && peek(PAGES[li]).seen && !done(PAGES[li]) && !peek(PAGES[li]).skipped) setTimeout(() => { if (view === 'toc' && !switching) { cur = li; history.pushState({ p: 1 }, ''); page(false); } }, 0);
 })();

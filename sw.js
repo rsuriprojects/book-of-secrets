@@ -1,5 +1,5 @@
 // Every name here starts with "book-of-secrets-", because other games share this address.
-const VERSION = '006d749b';
+const VERSION = 'a01cd9b3';
 const PREFIX = 'book-of-secrets-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./index.html', './style.css', './game.js', './level.js', './daily.js', './draw.js', './puzzles.js', './manifest.webmanifest',

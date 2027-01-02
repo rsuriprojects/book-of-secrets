@@ -105,3 +105,4 @@ input{width:100%;min-height:54px;font:20px/1.3 Sans;padding:8px 12px;border:2px 
 .fit{position:absolute;right:10px;top:10px;background:var(--ink);color:var(--paper);padding:0 16px}.full{position:absolute;left:12px;right:12px;bottom:8px;font-size:17px;font-weight:700;pointer-events:none}
 @media(max-height:480px){.recall{max-height:26%;font-size:17px}.tools button{min-height:48px}.tools{padding:2px}}
 @media(min-width:700px){.recall{padding-left:42px;padding-right:36px;font-size:21px}}
+.pick{display:grid;gap:8px;margin:22px 0 32px}.pick button{display:flex;justify-content:space-between;align-items:center;min-height:62px;border:2px solid var(--ink);padding:6px 16px}.pick b{font:400 27px/1 Fell,serif}.pick span{font-size:17px}.pick button:disabled{opacity:.5;cursor:default}
